@@ -22,8 +22,13 @@ def news_paths(common, news_dir):
     source = news_dir / "config.json"
     config = read_json(source) if source.exists() else {}
     outputs = [common, *(resolved(news_dir, output) for output in config.get("output_dirs", []))]
-    calendars = dict.fromkeys(Path(os.path.abspath(output / "calendar.csv")) for output in outputs)
-    return resolved(news_dir, config.get("state_dir", ".state")), list(calendars)
+    calendars = []
+    for output in dict.fromkeys(Path(os.path.abspath(output)) for output in outputs):
+        calendar = output / "News" / "calendar.csv"
+        legacy_calendar = output / "calendar.csv"
+        calendars.append(legacy_calendar if not calendar.exists() and legacy_calendar.is_file() else calendar)
+        calendars.append(calendar.with_name("calendar-gbp-usd.csv"))
+    return resolved(news_dir, config.get("state_dir", ".state")), calendars
 
 
 def version_one(record):

@@ -84,10 +84,14 @@ function table(headers, rows, emptyMessage) {
 
 function renderNews(news) {
   const statuses = {ok: ["Healthy", "good"], warning: ["Check required", "warn"], down: ["Unavailable", "bad"], unknown: ["Partially verified", "neutral"]};
+  const usable = news.calendars.filter((file) => file.status === "usable").length;
+  const calendarSummary = `${usable} of ${news.calendars.length} calendar files usable.`;
   const detail = {
     checking: "Checking the scheduled task and calendar files", config_error: "Could not read the News Generator configuration",
-    no_usable_calendar: "No calendar file covers the current time", some_checks_failed: "A calendar file is usable, but a sync, scheduled task, or publish destination needs attention",
-    calendar_only: "The calendar is usable. Scheduled task or sync log details are pending", calendar_usable: "The calendar covers the current time"
+    no_usable_calendar: "No calendar file covers the current time",
+    some_checks_failed: `${calendarSummary} A calendar, sync, or scheduled task needs attention.`,
+    calendar_only: `${calendarSummary} Scheduled task or sync log details are pending.`,
+    calendar_usable: calendarSummary
   };
   const chip = get("news-link");
   const [label, tone] = news.reason === "checking" ? ["Checking", "neutral"]

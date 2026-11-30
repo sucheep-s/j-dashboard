@@ -212,13 +212,51 @@ class DashboardTests(unittest.TestCase):
         with patch("app.urlopen", side_effect=HTTPError("", 429, "limited", {}, response)):
             self.assertEqual(telegram.send(event), ("pending", "rate_limit", 42))
 
+    def test_news_reports_both_current_calendars_and_their_publish_results(self):
+        common = self.root / "common"
+        news = self.root / "generator"
+        now = int(time.time())
+        calendar = common / "News" / "calendar.csv"
+        shared_calendar = calendar.with_name("calendar-gbp-usd.csv")
+        calendar.parent.mkdir(parents=True)
+        calendar.write_text(f"ICT_NEWS_MONITOR_1;{now - 50};{now + 45};{now - 10};{now + 120}\n", encoding="utf-8")
+        shared_calendar.write_text(f"ICT_NEWS_MONITOR_1;{now - 50};{now + 25};{now - 10};{now + 120}\n", encoding="utf-8")
+        (common / "calendar.csv").write_text("stale legacy calendar", encoding="utf-8")
+        write_json(news / "config.json", {"output_dirs": ["../common"]})
+        log = news / ".state" / "sync.jsonl"
+        log.parent.mkdir()
+        timestamp = datetime.now(timezone.utc).isoformat()
+        entries = [{"event": "snapshot_ready"},
+                   {"event": "publish_ok", "path": str(calendar)},
+                   {"event": "publish_ok", "path": str(shared_calendar)}]
+        log.write_text("\n".join(json.dumps({"ts_utc": timestamp, **entry}) for entry in entries), encoding="utf-8")
+
+        task = {"state": "ready", "result": 0}
+        result = news_health(common, news, now, task)
+        self.assertEqual(result["status"], "ok")
+        self.assertEqual([Path(target["path"]) for target in result["calendars"]], [calendar, shared_calendar])
+        self.assertEqual([target["status"] for target in result["calendars"]], ["usable", "usable"])
+        self.assertEqual([target["publish"]["event"] for target in result["calendars"]], ["publish_ok", "publish_ok"])
+
+        expired = news_health(common, news, now + 25, task)
+        self.assertEqual(expired["status"], "warning")
+        self.assertEqual([target["status"] for target in expired["calendars"]], ["usable", "expired"])
+
+        shared_calendar.unlink()
+        missing = news_health(common, news, now, task)
+        self.assertEqual(missing["status"], "warning")
+        self.assertEqual([target["status"] for target in missing["calendars"]], ["usable", "missing"])
+
     def test_news_reports_publish_failure_even_with_usable_calendar(self):
         common = self.root / "common"
         news = self.root / "news"
         now = int(time.time())
         calendar = common / "calendar.csv"
-        calendar.parent.mkdir()
-        calendar.write_text(f"ICT_NEWS_MONITOR_1;{now - 50};{now + 45};{now - 10};{now + 120}\n", encoding="utf-8")
+        shared_calendar = common / "News" / "calendar-gbp-usd.csv"
+        shared_calendar.parent.mkdir(parents=True)
+        payload = f"ICT_NEWS_MONITOR_1;{now - 50};{now + 45};{now - 10};{now + 120}\n"
+        calendar.write_text(payload, encoding="utf-8")
+        shared_calendar.write_text(payload, encoding="utf-8")
         write_json(news / "config.json", {"output_dirs": ["../common"], "state_dir": "runtime"})
         log = news / "runtime" / "sync.jsonl"
         log.parent.mkdir()
@@ -230,6 +268,8 @@ class DashboardTests(unittest.TestCase):
                                          for kind in ("source_verified", "snapshot_ready", publication)), encoding="utf-8")
                 result = news_health(common, news, now, task)
                 self.assertEqual(result["status"], expected)
-                self.assertEqual(len(result["calendars"]), 1)
-                self.assertEqual(result["calendars"][0]["until_utc"], now + 45)
+                legacy, shared = result["calendars"]
+                self.assertEqual(Path(legacy["path"]), calendar)
+                self.assertEqual(legacy["until_utc"], now + 45)
+                self.assertEqual(shared["status"], "usable")
         self.assertEqual(news_health(common, news, now + 45, task)["status"], "down")

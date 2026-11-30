@@ -12,7 +12,7 @@
 .\start.ps1
 ```
 
-โปรแกรมอ่านข้อมูล EA จาก `%APPDATA%\MetaQuotes\Terminal\Common\Files\Dashboard\v1` และอ่าน `calendar.csv` ใน Common Files รวมถึง `config.json` และ `.state\sync.jsonl` จาก `ea-news-generator` ที่อยู่ข้างโปรเจกต์ ชื่องานตามกำหนดเริ่มต้นคือ `ICT-News-Calendar` Dashboard ใช้ทั้งสถานะงานและเวลาที่ไฟล์ข่าวใช้ได้ โดยแสดงผลเขียนแต่ละปลายทางในรายละเอียด News Service
+โปรแกรมอ่านข้อมูล EA จาก `%APPDATA%\MetaQuotes\Terminal\Common\Files\Dashboard\v1` และตรวจ `News\calendar.csv` กับ `News\calendar-gbp-usd.csv` ใน Common Files หากไม่พบ `News\calendar.csv` จะอ่าน `calendar.csv` ที่รากของ Common Files สำหรับการติดตั้งรุ่นเดิม Dashboard ยังอ่าน `config.json` และ `.state\sync.jsonl` จาก `ea-news-generator` ที่อยู่ข้างโปรเจกต์ ชื่องานตามกำหนดเริ่มต้นคือ `ICT-News-Calendar` หน้า News Service แสดงจำนวนไฟล์ที่ใช้ได้และผลการเขียนแยกตามไฟล์และปลายทาง
 
 หากตำแหน่งติดตั้งต่างจากค่าเริ่มต้น ให้รัน `app.py` พร้อมระบุพาธ
 
