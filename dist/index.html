@@ -1,0 +1,149 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="Monitor local MetaTrader 5 accounts and the news calendar.">
+  <title>J-INVESTECH Dashboard</title>
+  <link rel="stylesheet" href="/style.css">
+  <script src="/app.js" defer></script>
+</head>
+<body>
+  <header class="topbar">
+    <div class="shell topbar-content">
+      <a class="brand" href="/" aria-label="J-INVESTECH home">
+        <img src="/j-investech.png" alt="J-INVESTECH" width="1536" height="1024">
+      </a>
+      <nav aria-label="Main navigation"><a id="overview-link" href="/">Overview</a><a href="/#accounts">MT5 Accounts</a><a href="/#activity">Events</a></nav>
+      <span id="connection" class="badge neutral">Connecting</span>
+    </div>
+  </header>
+
+  <main class="shell">
+    <a id="back-link" class="back-link" href="/" hidden><span aria-hidden="true">←</span> Back to overview</a>
+    <div class="headline">
+      <div>
+        <h1 id="page-title">MT5 Account Overview</h1>
+        <p id="page-description" class="muted" hidden></p>
+      </div>
+      <div class="headline-action">
+        <div class="action-row">
+          <a id="news-link" class="news-chip neutral" href="/news">
+            <span class="status-dot" aria-hidden="true"></span>
+            <span>News calendar <strong id="news-compact-status">Checking</strong></span>
+            <span aria-hidden="true">↗</span>
+          </a>
+          <button id="desktop-alerts" type="button">Enable desktop alerts</button>
+        </div>
+        <p id="last-update" class="small muted">Waiting for an update · Bangkok time</p>
+      </div>
+    </div>
+    <div id="connection-error" class="notice bad" role="status" hidden></div>
+
+    <div id="overview-view" hidden>
+      <section aria-label="Totals across all accounts">
+        <dl class="overview-metrics">
+          <div class="panel metric"><dt>Total Accounts</dt><dd id="total-accounts">—</dd></div>
+          <div class="panel metric"><dt><span class="status-dot active-dot"></span>Active</dt><dd id="active-accounts" class="positive">—</dd></div>
+          <div class="panel metric"><dt><span class="status-dot inactive-dot"></span>Inactive</dt><dd id="inactive-accounts" class="negative">—</dd></div>
+          <div class="panel metric"><dt>Open Positions</dt><dd id="total-positions">—</dd></div>
+          <div class="panel metric"><dt>Pending Orders</dt><dd id="total-pending">—</dd></div>
+        </dl>
+        <div class="panel funds-panel">
+          <div class="panel-heading funds-heading"><h2>Account Totals</h2><span class="small muted">By currency</span></div>
+          <div id="currency-totals"><p class="empty">Loading account totals</p></div>
+        </div>
+        <p id="totals-note" class="small muted totals-note" hidden></p>
+      </section>
+
+      <section id="accounts" class="section" aria-labelledby="accounts-title">
+        <div class="section-heading">
+          <div><h2 id="accounts-title">MT5 Accounts</h2><p id="account-summary" class="muted small">Waiting for EA heartbeat</p></div>
+        </div>
+        <div id="read-errors" class="notice warn" role="status" hidden></div>
+        <div class="account-frame">
+          <div id="account-list" class="panel account-list"><p class="empty">Loading accounts</p></div>
+          <div class="account-led" aria-hidden="true">
+            <span></span><span></span><span></span><span></span><span></span><span></span>
+          </div>
+        </div>
+        <p id="entry-control-help" class="small muted" hidden>Pause blocks new EA submissions. Existing positions and pending orders continue under their current rules.</p>
+        <p id="entry-control-status" class="small" role="status"></p>
+      </section>
+
+      <section id="activity" class="section" aria-labelledby="activity-title">
+        <div class="section-heading">
+          <div><h2 id="activity-title">Order Events</h2><p class="muted small">Latest 100 events from ICT_Operator</p></div>
+          <div class="filters">
+            <label>Account<select id="account-filter"><option value="">All accounts</option></select></label>
+            <label>Events<select id="event-filter"><option value="">All events</option><option value="pending_placed">Pending Order Placed</option><option value="position_opened">Order Filled</option></select></label>
+          </div>
+        </div>
+        <div id="event-panel" class="panel"><p class="empty">Loading events</p></div>
+      </section>
+
+      <section class="section panel status-panel" aria-labelledby="telegram-title">
+        <div class="panel-heading"><h2 id="telegram-title">Telegram</h2><span id="telegram-status" class="badge neutral">Checking</span></div>
+        <p id="telegram-description" class="muted">Server-side notification status</p>
+        <dl id="telegram-counts" class="facts"></dl>
+      </section>
+    </div>
+
+    <div id="account-view" hidden>
+      <p id="account-detail-notice" class="notice neutral" role="status">Loading account details</p>
+      <div id="account-detail" hidden>
+        <section class="panel status-panel" aria-labelledby="account-funds-title">
+          <div class="panel-heading"><h2 id="account-funds-title">Account Details</h2><span id="detail-status" class="badge neutral"></span></div>
+          <dl class="detail-metrics">
+            <div><dt>Balance</dt><dd id="detail-balance">—</dd></div>
+            <div><dt>Equity</dt><dd id="detail-equity">—</dd></div>
+            <div><dt>Equity − Balance</dt><dd id="detail-difference">—</dd></div>
+          </dl>
+          <dl id="detail-facts" class="facts"></dl>
+          <form id="nickname-form" class="nickname-form">
+            <label for="account-nickname">Account nickname</label>
+            <div class="nickname-controls">
+              <input id="account-nickname" type="text" maxlength="48" autocomplete="off" aria-describedby="nickname-hint">
+              <button id="save-nickname" type="submit">Save nickname</button>
+            </div>
+            <p id="nickname-hint" class="small muted">Leave blank and save to remove the nickname.</p>
+            <p id="nickname-status" class="small" role="status"></p>
+          </form>
+        </section>
+        <section class="section" aria-labelledby="open-orders-title">
+          <div class="section-heading"><h2 id="open-orders-title">Current Orders</h2></div>
+          <div class="order-grid">
+            <div class="panel order-panel"><h3 id="positions-title">Positions</h3><div id="positions-panel"></div></div>
+            <div class="panel order-panel"><h3 id="pending-title">Pending Orders</h3><div id="pending-panel"></div></div>
+          </div>
+        </section>
+      </div>
+      <section id="writers-panel" class="section panel status-panel" aria-labelledby="writers-title" hidden>
+        <div class="panel-heading"><h2 id="writers-title">EA Settings</h2></div>
+        <div id="writers"></div>
+      </section>
+      <section class="section" aria-labelledby="account-log-title">
+        <div class="section-heading">
+          <div><h2 id="account-log-title">Order Log</h2><p class="muted small">Latest pending order placements and fills for this account, up to 100 events</p></div>
+        </div>
+        <div id="account-log" class="panel"><p class="empty">Loading order log</p></div>
+      </section>
+    </div>
+
+    <div id="news-view" hidden>
+      <section class="panel status-panel" aria-labelledby="news-title">
+        <div class="panel-heading"><h2 id="news-title">News Service</h2><span id="news-status" class="badge neutral">Checking</span></div>
+        <p id="news-description" class="muted">Checking the scheduled task and calendar files</p>
+        <dl id="news-timing" class="facts"></dl>
+      </section>
+      <section class="section panel status-panel" aria-labelledby="news-files-title">
+        <div class="panel-heading"><h2 id="news-files-title">Calendar Files and Publish Status</h2></div>
+        <p id="news-files-empty" class="muted">Loading calendar file details</p>
+        <ul id="news-targets" class="list"></ul>
+      </section>
+    </div>
+  </main>
+
+  <aside class="toasts" id="toasts" aria-live="polite" aria-label="Order notifications"></aside>
+</body>
+</html>
