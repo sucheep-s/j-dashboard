@@ -39,13 +39,14 @@
 
 ### Telegram
 
-สร้าง bot และเริ่มบทสนทนากับ bot หรือเพิ่ม bot ในกลุ่มปลายทาง ตั้ง `ICT_TELEGRAM_BOT_TOKEN` และ `ICT_TELEGRAM_CHAT_ID` ใน environment ของ PowerShell ที่เปิด backend ตัวอย่างสำหรับ PowerShell 7
+สร้าง bot และเริ่มบทสนทนากับ bot หรือเพิ่ม bot ในกลุ่มปลายทาง เปิด Notepad แล้วบันทึกไฟล์ `.env` แบบ UTF-8 ไว้ข้าง `start.cmd` กรอก token และ chat ID ของคุณในไฟล์
 
-```powershell
-$env:ICT_TELEGRAM_BOT_TOKEN = Read-Host 'Telegram Bot Token' -MaskInput
-$env:ICT_TELEGRAM_CHAT_ID = Read-Host 'Telegram Chat ID'
-.\start.ps1
+```dotenv
+ICT_TELEGRAM_BOT_TOKEN=YOUR_BOT_TOKEN
+ICT_TELEGRAM_CHAT_ID=YOUR_CHAT_ID
 ```
+
+เปิด `start.cmd` ใหม่หลังบันทึก Dashboard อ่านค่าทั้งสองจาก `.env` ตอนเริ่มทำงาน หากไม่มีไฟล์นี้ จะใช้ environment variables ของ Windows ตามเดิม Git จะข้าม `.env` เพราะไฟล์มี token
 
 Telegram ส่งจาก backend หลังเปิดใช้งานและเชื่อมต่ออินเทอร์เน็ตได้ แม้ปิดแท็บ dashboard ค่าเริ่มต้นแจ้ง pending เมื่อวาง และแจ้ง fill หนึ่งครั้งต่อบัญชีและ order ticket หากต้องการทุก fill ให้รัน `.\start.ps1 -AppArgs @('--telegram-mode', 'fill')` เหตุการณ์ที่นำเข้าในช่วงปิด Telegram จะอยู่ในประวัติ dashboard ส่วนคิวที่สร้างก่อนหยุด backend จะส่งต่อเมื่อเปิดกลับมา
 

@@ -113,10 +113,34 @@ class Store:
 class Telegram:
     def __init__(self, mode):
         self.mode = mode
-        self.token = os.environ.get("ICT_TELEGRAM_BOT_TOKEN", "").strip()
-        self.chat = os.environ.get("ICT_TELEGRAM_CHAT_ID", "").strip()
+        try:
+            settings = self.read_settings(ROOT / ".env")
+        except (OSError, UnicodeError):
+            self.token = self.chat = ""
+            self.enabled = False
+            self.status = "incomplete"
+            return
+        self.token = settings.get("ICT_TELEGRAM_BOT_TOKEN", "").strip()
+        self.chat = settings.get("ICT_TELEGRAM_CHAT_ID", "").strip()
         self.enabled = bool(re.fullmatch(r"[0-9]+:[A-Za-z0-9_-]+", self.token) and self.chat)
         self.status = "enabled" if self.enabled else "incomplete" if self.token or self.chat else "disabled"
+
+    @staticmethod
+    def read_settings(path):
+        try:
+            lines = path.read_text(encoding="utf-8-sig").splitlines()
+        except FileNotFoundError:
+            return os.environ
+        settings = {}
+        for line in lines:
+            key, separator, value = line.partition("#")[0].partition("=")
+            key = key.strip()
+            if separator and key in ("ICT_TELEGRAM_BOT_TOKEN", "ICT_TELEGRAM_CHAT_ID"):
+                value = value.strip()
+                if len(value) >= 2 and value[0] in "\"'" and value[-1] == value[0]:
+                    value = value[1:-1]
+                settings[key] = value
+        return settings
 
     def send(self, event):
         instant = datetime.fromtimestamp(event["event_utc_msc"] / 1000, timezone(timedelta(hours=7)))

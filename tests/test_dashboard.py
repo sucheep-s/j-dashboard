@@ -32,6 +32,9 @@ class DashboardTests(unittest.TestCase):
         self.temp = tempfile.TemporaryDirectory()
         self.addCleanup(self.temp.cleanup)
         self.root = Path(self.temp.name)
+        app_root = patch("app.ROOT", self.root)
+        app_root.start()
+        self.addCleanup(app_root.stop)
 
     def test_ingestion_preserves_partial_fills_and_deduplicates_notifications(self):
         for mode, expected in (("order", 2), ("fill", 3)):
@@ -196,6 +199,21 @@ class DashboardTests(unittest.TestCase):
         self.assertNotIn(matching["event_id"], [event["event_id"] for event in store.feed(None)[0]])
         self.assertEqual([event["event_id"] for event in store.account_events("Example", "42")],
                          [matching["event_id"]])
+
+    def test_telegram_loads_dotenv_instead_of_mixing_it_with_windows_settings(self):
+        config = self.root / ".env"
+        config.write_text('# Telegram settings\nICT_TELEGRAM_BOT_TOKEN = "123:file" # Bot token\n'
+                          "ICT_TELEGRAM_CHAT_ID='-456'\n", encoding="utf-8-sig")
+        with patch.dict("os.environ", {"ICT_TELEGRAM_BOT_TOKEN": "321:windows", "ICT_TELEGRAM_CHAT_ID": "654"}):
+            from_file = Telegram("order")
+            config.write_text("ICT_TELEGRAM_BOT_TOKEN=123:file\n", encoding="utf-8")
+            incomplete = Telegram("order")
+            config.write_bytes(b"\xff")
+            unreadable = Telegram("order")
+
+        self.assertEqual((from_file.status, from_file.token, from_file.chat), ("enabled", "123:file", "-456"))
+        self.assertEqual((incomplete.status, incomplete.chat), ("incomplete", ""))
+        self.assertEqual(unreadable.status, "incomplete")
 
     def test_telegram_formats_fill_and_handles_rate_limit_without_external_send(self):
         with patch.dict("os.environ", {"ICT_TELEGRAM_BOT_TOKEN": "123:fixture", "ICT_TELEGRAM_CHAT_ID": "456"}):
