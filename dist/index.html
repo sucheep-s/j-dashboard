@@ -27,12 +27,7 @@
         <p id="page-description" class="muted" hidden></p>
       </div>
       <div class="headline-action">
-        <div class="action-row">
-          <a id="news-link" class="news-chip neutral" href="/news">
-            <span class="status-dot" aria-hidden="true"></span>
-            <span>News calendar <strong id="news-compact-status">Checking</strong></span>
-            <span aria-hidden="true">↗</span>
-          </a>
+        <div id="headline-actions" class="action-row">
           <button id="desktop-alerts" type="button">Enable desktop alerts</button>
         </div>
         <p id="last-update" class="small muted">Waiting for an update · Bangkok time</p>
@@ -42,16 +37,18 @@
 
     <div id="overview-view" hidden>
       <section aria-label="Totals across all accounts">
-        <dl class="overview-metrics">
-          <div class="panel metric"><dt>Total Accounts</dt><dd id="total-accounts">—</dd></div>
-          <div class="panel metric"><dt><span class="status-dot active-dot"></span>Active</dt><dd id="active-accounts" class="positive">—</dd></div>
-          <div class="panel metric"><dt><span class="status-dot inactive-dot"></span>Inactive</dt><dd id="inactive-accounts" class="negative">—</dd></div>
-          <div class="panel metric"><dt>Open Positions</dt><dd id="total-positions">—</dd></div>
-          <div class="panel metric"><dt>Pending Orders</dt><dd id="total-pending">—</dd></div>
-        </dl>
-        <div class="panel funds-panel">
-          <div class="panel-heading funds-heading"><h2>Account Totals</h2><span class="small muted">By currency</span></div>
-          <div id="currency-totals"><p class="empty">Loading account totals</p></div>
+        <div class="overview-summary">
+          <div class="panel funds-panel">
+            <div class="panel-heading funds-heading"><h2>Account Totals</h2><span class="small muted">By currency</span></div>
+            <div id="currency-totals"><p class="empty">Loading account totals</p></div>
+          </div>
+          <dl class="panel overview-metrics">
+            <div class="metric"><dt>Total Accounts</dt><dd id="total-accounts">—</dd></div>
+            <div class="metric"><dt><span class="status-dot active-dot" aria-hidden="true"></span>Active</dt><dd id="active-accounts" class="positive">—</dd></div>
+            <div class="metric"><dt><span class="status-dot inactive-dot" aria-hidden="true"></span>Inactive</dt><dd id="inactive-accounts" class="negative">—</dd></div>
+            <div class="metric"><dt>Open Positions</dt><dd id="total-positions">—</dd></div>
+            <div class="metric"><dt>Pending Orders</dt><dd id="total-pending">—</dd></div>
+          </dl>
         </div>
         <p id="totals-note" class="small muted totals-note" hidden></p>
       </section>
@@ -61,32 +58,39 @@
           <div><h2 id="accounts-title">MT5 Accounts</h2><p id="account-summary" class="muted small">Waiting for EA heartbeat</p></div>
         </div>
         <div id="read-errors" class="notice warn" role="status" hidden></div>
-        <div class="account-frame">
-          <div id="account-list" class="panel account-list"><p class="empty">Loading accounts</p></div>
-          <div class="account-led" aria-hidden="true">
-            <span></span><span></span><span></span><span></span><span></span><span></span>
-          </div>
-        </div>
+        <div id="account-list" class="panel account-list"><p class="empty">Loading accounts</p></div>
         <p id="entry-control-help" class="small muted" hidden>Pause blocks new EA submissions. Existing positions and pending orders continue under their current rules.</p>
         <p id="entry-control-status" class="small" role="status"></p>
       </section>
 
-      <section id="activity" class="section" aria-labelledby="activity-title">
-        <div class="section-heading">
-          <div><h2 id="activity-title">Order Events</h2><p class="muted small">Latest 100 events from ICT_Operator</p></div>
-          <div class="filters">
-            <label>Account<select id="account-filter"><option value="">All accounts</option></select></label>
-            <label>Events<select id="event-filter"><option value="">All events</option><option value="pending_placed">Pending Order Placed</option><option value="position_opened">Order Filled</option></select></label>
+      <div class="overview-support section">
+        <section id="activity" aria-labelledby="activity-title">
+          <div class="section-heading">
+            <h2 id="activity-title">Order Events</h2>
+            <div class="filters">
+              <label>Account<select id="account-filter"><option value="">All accounts</option></select></label>
+              <label>Events<select id="event-filter"><option value="">All events</option><option value="pending_placed">Pending Order Placed</option><option value="position_opened">Order Filled</option></select></label>
+            </div>
           </div>
-        </div>
-        <div id="event-panel" class="panel"><p class="empty">Loading events</p></div>
-      </section>
+          <div id="event-panel" class="panel"><p class="empty">Loading events</p></div>
+        </section>
 
-      <section class="section panel status-panel" aria-labelledby="telegram-title">
-        <div class="panel-heading"><h2 id="telegram-title">Telegram</h2><span id="telegram-status" class="badge neutral">Checking</span></div>
-        <p id="telegram-description" class="muted">Server-side notification status</p>
-        <dl id="telegram-counts" class="facts"></dl>
-      </section>
+        <div class="overview-services">
+          <section class="panel status-panel" aria-label="News Calendar">
+            <a id="news-link" class="news-chip neutral" href="/news">
+              <span class="status-dot" aria-hidden="true"></span>
+              <span>News Calendar <strong id="news-compact-status">Checking</strong></span>
+              <span aria-hidden="true">↗</span>
+            </a>
+            <p id="overview-news-count" class="muted small" hidden></p>
+          </section>
+          <section class="panel status-panel" aria-labelledby="telegram-title">
+            <div class="panel-heading"><h2 id="telegram-title">Telegram</h2><span id="telegram-status" class="badge neutral">Checking</span></div>
+            <p id="telegram-description" class="muted small">Server-side notification status</p>
+            <dl id="telegram-counts" class="facts"></dl>
+          </section>
+        </div>
+      </div>
     </div>
 
     <div id="account-view" hidden>

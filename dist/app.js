@@ -31,6 +31,7 @@ let cursor = null;
 let currentEvents = [];
 let filterSignature = "";
 let accountSignature = "";
+let accountHeartbeats = new Map();
 let eventSignature = "";
 let totalsSignature = "";
 let ordersSignature = "";
@@ -38,6 +39,7 @@ let writerSignature = "";
 let nicknameDirty = false;
 let nicknameRevision = 0;
 const entryControlBusy = new Set();
+const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)");
 
 function element(name, text, className) {
   const node = document.createElement(name);
@@ -96,10 +98,15 @@ function renderNews(news) {
   const chip = get("news-link");
   const [label, tone] = news.reason === "checking" ? ["Checking", "neutral"]
     : news.reason === "calendar_only" ? ["Usable", "good"]
-    : news.status === "ok" ? ["Healthy", "good"] : [statuses[news.status][0], "bad"];
-  chip.classList.remove("good", "bad", "neutral");
+    : statuses[news.status];
+  chip.classList.remove("good", "warn", "bad", "neutral");
   chip.classList.add(tone);
   get("news-compact-status").textContent = label;
+  if (page === "overview") {
+    const summary = get("overview-news-count");
+    summary.hidden = !news.calendars.length;
+    summary.textContent = `${usable} of ${news.calendars.length} ${news.calendars.length === 1 ? "file" : "files"} usable`;
+  }
   if (page !== "news") return;
   badge(get("news-status"), ...(news.reason === "checking" ? [label, tone] : statuses[news.status]));
   get("news-description").textContent = detail[news.reason];
@@ -216,10 +223,11 @@ function orderSummary(cell, orders) {
 
 async function setEntryPause(account, paused, button) {
   const key = accountKey(account);
+  const target = accountReference(account);
   const status = get("entry-control-status");
   entryControlBusy.add(key);
   button.disabled = true;
-  status.textContent = `Sending request for ${accountLabel(account)}…`;
+  status.textContent = `Sending request for ${target}…`;
   try {
     const response = await fetch("/api/account-entry-control", {
       method: "POST", headers: {"Content-Type": "application/json"}, signal: AbortSignal.timeout(6000),
@@ -228,7 +236,7 @@ async function setEntryPause(account, paused, button) {
     if (!response.ok) throw new Error("Could not save entry control");
     status.textContent = "";
   } catch {
-    status.textContent = `Could not confirm the request for ${accountLabel(account)}. Check the row status before trying again.`;
+    status.textContent = `Could not confirm the request for ${target}. Check the row status before trying again.`;
   } finally {
     entryControlBusy.delete(key);
   }
@@ -245,25 +253,31 @@ function renderEntryControl(cell, account) {
   }
   const busy = entryControlBusy.has(accountKey(account));
   button.textContent = control.paused ? "Resume entries" : "Pause entries";
+  button.setAttribute("aria-label", `${button.textContent} for ${accountReference(account)}`);
   button.disabled = busy;
   button.onclick = () => setEntryPause(account, !control.paused, button);
   label.textContent = busy ? "Sending…" : control.applied ? (control.paused ? "Paused by Dashboard" : "Dashboard pause off")
     : control.paused ? "Pause requested" : "Resume requested";
 }
 
-function renderAccountRows(accounts) {
+function renderAccountRows(accounts, now) {
   const list = get("account-list");
   const signature = JSON.stringify(accounts.map(accountKey));
   if (signature !== accountSignature) {
     accountSignature = signature;
+    const headers = ["Account", "Status / Heartbeat", "Balance", "Equity", "Equity − Balance", "Positions", "Pending", "Entry Control"];
     const rows = accounts.map((account) => {
       const identity = element("td");
       const link = element("a", `Account ${account.login}`, "account-link");
       link.href = `/account?${new URLSearchParams({server: account.server, login: account.login})}`;
       identity.append(link, element("span", account.server, "cell-note"));
-      const status = element("td");
-      status.append(element("span"), element("span", null, "cell-note"));
-      const control = element("td");
+      const status = element("td", null, "account-status");
+      const signal = element("span", null, "account-signal");
+      const dot = element("span", null, "status-dot heartbeat-dot");
+      dot.setAttribute("aria-hidden", "true");
+      signal.append(dot, element("span"));
+      status.append(signal, element("time", null, "cell-note"), element("span", null, "cell-note account-pause-note"));
+      const control = element("td", null, "account-control");
       const toggle = element("button");
       toggle.type = "button";
       control.append(toggle, element("span", null, "cell-note"));
@@ -272,23 +286,49 @@ function renderAccountRows(accounts) {
         cell.append(element("strong"), element("span", null, "cell-note order-symbols"));
         return cell;
       };
-      const updated = element("td", null, "mono");
-      updated.append(element("time"), element("span", null, "cell-note"));
-      return [identity, control, status, element("td", null, "mono"), element("td", null, "mono"),
-        element("td", null, "mono"), orders(), orders(), updated];
+      const cells = [identity, status, element("td", null, "mono"), element("td", null, "mono"),
+        element("td", null, "mono"), orders(), orders(), control];
+      for (const [index, cell] of cells.entries()) {
+        cell.setAttribute("role", "cell");
+        if (index >= 2 && index <= 6) cell.dataset.label = headers[index];
+      }
+      return cells;
     });
-    list.replaceChildren(table(["Account", "Entry Control", "Status", "Balance", "Equity", "Equity − Balance", "Positions", "Pending", "Heartbeat"],
-      rows, "Accounts appear here when ICT_Operator sends a heartbeat"));
+    const view = table(headers, rows, "Accounts appear here when an EA sends a heartbeat");
+    if (rows.length) {
+      const accountsTable = view.querySelector("table");
+      accountsTable.setAttribute("role", "table");
+      for (const group of [accountsTable.tHead, accountsTable.tBodies[0]]) group.setAttribute("role", "rowgroup");
+      for (const row of accountsTable.rows) row.setAttribute("role", "row");
+      for (const heading of accountsTable.tHead.rows[0].cells) heading.setAttribute("role", "columnheader");
+    }
+    list.replaceChildren(view);
   }
   const rows = list.querySelectorAll("tbody tr");
+  const heartbeats = new Map();
   accounts.forEach((account, index) => {
-    const [identity, control, status, balance, equity, delta, positions, pending, updated] = rows[index].cells;
+    const [identity, status, balance, equity, delta, positions, pending, control] = rows[index].cells;
     identity.firstElementChild.textContent = accountLabel(account);
     identity.lastElementChild.textContent = [account.nickname && account.login, account.server, accountCurrency(account)].filter(Boolean).join(" · ");
-    const active = isActive(account);
-    badge(status.firstElementChild, active ? "Active" : "Inactive", active ? "good" : "bad");
-    status.lastElementChild.textContent = !account.fresh ? "Stale heartbeat" : !account.connected ? "Broker disconnected"
-      : account.entries_paused ? "Entries paused" : "";
+    const [signal, updated, pauseNote] = status.children;
+    const [dot, state] = signal.children;
+    const [statusLabel, tone] = !account.connected ? ["Broker disconnected", "bad"]
+      : !account.fresh ? ["Stale heartbeat", "warn"] : ["Online", "good"];
+    badge(state, statusLabel, tone);
+    signal.dataset.tone = tone;
+    heartbeat(updated, account.heartbeat_utc);
+    const age = Math.max(0, now - account.heartbeat_utc);
+    updated.title = `${updated.textContent} · Bangkok time`;
+    updated.textContent = age < 60 ? `${integer.format(age)} s ago`
+      : age < 3600 ? `${integer.format(Math.floor(age / 60))} min ago` : `${integer.format(Math.floor(age / 3600))} h ago`;
+    pauseNote.textContent = account.entries_paused ? "Entries paused" : "";
+    const key = accountKey(account);
+    const previousHeartbeat = accountHeartbeats.get(key);
+    if (tone === "good" && previousHeartbeat != null && account.heartbeat_utc > previousHeartbeat && !reducedMotion.matches) {
+      dot.animate([{transform: "scale(1)"}, {transform: "scale(1.9)", offset: .4}, {transform: "scale(1)"}],
+        {duration: 720, easing: "ease-out"});
+    }
+    heartbeats.set(key, account.heartbeat_utc);
     renderEntryControl(control, account);
     balance.textContent = value(account.balance, amount);
     equity.textContent = value(account.equity, amount);
@@ -297,9 +337,8 @@ function renderAccountRows(accounts) {
     delta.className = ["mono", changeTone(change)].filter(Boolean).join(" ");
     orderSummary(positions, account.positions);
     orderSummary(pending, account.pending_orders);
-    heartbeat(updated.firstElementChild, account.heartbeat_utc);
-    updated.lastElementChild.textContent = account.fresh ? "Current" : "Stale";
   });
+  accountHeartbeats = heartbeats;
 }
 
 function renderAccounts(data) {
@@ -310,7 +349,7 @@ function renderAccounts(data) {
   const error = get("read-errors");
   error.hidden = !data.read_errors;
   error.textContent = `Could not read MT5 files (${integer.format(data.read_errors)}). Retrying.`;
-  renderAccountRows(data.accounts);
+  renderAccountRows(data.accounts, data.now_utc);
 }
 
 function renderWriters(writers) {
@@ -521,7 +560,7 @@ async function poll() {
     get("connection-error").hidden = true;
   } catch {
     badge(get("connection"), "Disconnected", "bad");
-    get("news-link").classList.remove("good", "neutral");
+    get("news-link").classList.remove("good", "warn", "neutral");
     get("news-link").classList.add("bad");
     get("news-compact-status").textContent = "Unavailable";
     const notice = get("connection-error");
@@ -534,10 +573,12 @@ async function poll() {
 
 get(`${page}-view`).hidden = false;
 if (page === "overview") {
+  document.body.classList.add("page-overview");
   get("overview-link").setAttribute("aria-current", "page");
   get("account-filter").addEventListener("change", renderEvents);
   get("event-filter").addEventListener("change", renderEvents);
 } else {
+  get("headline-actions").prepend(get("news-link"));
   const heading = page === "news" ? "News Calendar Status" : validAccount ? `Account ${selectedAccount.login}` : "Account Details";
   get("page-title").textContent = heading;
   document.title = `${heading} | J-INVESTECH Dashboard`;
